@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Travel Planner</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  font-family: Arial;
+  margin: 0;
+  background: linear-gradient(135deg,#667eea,#764ba2);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+}
+
+.container {
+  background:white;
+  padding:20px;
+  width:360px;
+  border-radius:10px;
+}
+
+input,button {
+  width:100%;
+  padding:10px;
+  margin:6px 0;
+}
+
+button {
+  background:#667eea;
+  color:white;
+  border:none;
+  cursor:pointer;
+}
+
+.delete {
+  background:red;
+}
+
+.hidden { display:none; }
+
+.plan {
+  background:#eee;
+  padding:10px;
+  margin-top:10px;
+  border-radius:6px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="login">
+<h3>Login</h3>
+<input id="lemail" placeholder="Email">
+<input id="lpass" placeholder="Password">
+<button onclick="login()">Login</button>
+
+<p>New user? <a href="#" onclick="show('register')">Register</a></p>
+</div>
+
+<!-- REGISTER -->
+<div id="register" class="hidden">
+<h3>Register</h3>
+<input id="rname" placeholder="Username">
+<input id="remail" placeholder="Email">
+<input id="rpass" placeholder="Password">
+<button onclick="register()">Register</button>
+
+<p><a href="#" onclick="show('login')">Back</a></p>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden">
+<h3 id="user"></h3>
+
+<input id="dest" placeholder="Destination">
+<input type="date" id="start">
+<input type="date" id="end">
+<input id="budget" placeholder="Budget">
+
+<button onclick="addPlan()">Add Plan</button>
+
+<br><br>
+<button onclick="showPlans()">View Plans</button>
+<button onclick="logout()">Logout</button>
+</div>
+
+<!-- PLANS -->
+<div id="plansPage" class="hidden">
+<h3>Your Plans</h3>
+
+<div id="plans"></div>
+
+<button onclick="show('dashboard')">Back</button>
+<button onclick="logout()">Logout</button>
+</div>
+
+</div>
+
+<script>
+const API = "http://localhost:5000/api";
+
+let userId = null;
+
+// PAGE SWITCH
+function show(id){
+  document.querySelectorAll(".container > div")
+    .forEach(d => d.classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
+}
+
+// REGISTER
+async function register(){
+  const res = await fetch(API+"/register",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      username:rname.value,
+      email:remail.value,
+      password:rpass.value
+    })
+  });
+
+  alert((await res.json()).message);
+  show("login");
+}
+
+// LOGIN
+async function login(){
+  const res = await fetch(API+"/login",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      email:lemail.value,
+      password:lpass.value
+    })
+  });
+
+  const data = await res.json();
+  alert(data.message);
+
+  if(res.ok){
+    userId = data.userId;
+    user.innerText = "Welcome " + data.username;
+    show("dashboard");
+  }
+}
+
+// ADD PLAN
+async function addPlan(){
+  console.log("Sending data...");
+  await fetch(API+"/addPlan",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      userId,
+      destination:dest.value,
+      startDate:start.value,
+      endDate:end.value,
+      budget:budget.value
+    })
+  });
+
+  alert("Plan added");
+
+  dest.value="";
+  start.value="";
+  end.value="";
+  budget.value="";
+}
+
+// LOAD PLANS
+async function loadPlans(){
+  const res = await fetch(API+"/plans/"+userId);
+  const data = await res.json();
+
+  plans.innerHTML = data.map(p=>`
+    <div class="plan">
+      <b>${p.destination}</b><br>
+      📅 ${p.startDate || "-"} → ${p.endDate || "-"}<br>
+      💰 ${p.budget || "-"}<br><br>
+
+      <button class="delete" onclick="deletePlan('${p._id}')">
+        Delete
+      </button>
+    </div>
+  `).join("");
+}
+
+// SHOW PLANS
+function showPlans(){
+  show("plansPage");
+  loadPlans();
+}
+
+// DELETE
+async function deletePlan(id){
+  console.log("Deleting:", id);
+
+  await fetch(API+"/delete/"+id,{
+    method:"DELETE"
+  });
+
+  loadPlans();
+}
+
+// LOGOUT
+function logout(){
+  location.reload();
+}
+</script>
+
+</body>
+</html>
